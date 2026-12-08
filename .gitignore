@@ -161,5 +161,6 @@ __pycache__/
 simulator/data/*.json
 simulator/data/**/*.db
 simulator/data/v2/*_source.csv
+simulator/data/v2/live_redflag_regression_results.json
 evaluator/reports/*.json
 evaluator/reports/*.txt

@@ -23,6 +23,7 @@ import org.springframework.stereotype.Service;
 public class AiTriageService {
     private static final Logger LOGGER = LoggerFactory.getLogger(AiTriageService.class);
     private static final Pattern DAYS_PATTERN = Pattern.compile("(\\d+)\\s*(jour|jours|j)");
+    private static final Pattern ARABIC_CHEST_PATTERN = Pattern.compile("(?U)\\b(?:صدر|صدري|الصدر|فالصدر|فصدري)\\b");
 
     private final String mode;
     private final URI externalPredictUri;
@@ -260,9 +261,14 @@ public class AiTriageService {
                 ? safetyFloor.symptoms()
                 : providerResponse.symptoms();
         String ageGroup = normalizeAgeGroup(providerResponse.ageGroup(), safetyFloor.ageGroup());
-        String specialty = safetyFloorRaisedUrgency
-                ? safetyFloor.specialtyHint()
-                : normalizeSpecialty(providerResponse.specialtyHint(), safetyFloor.specialtyHint());
+        String safetySpecialty = safetyFloor.specialtyHint();
+        String providerSpecialty = normalizeSpecialty(providerResponse.specialtyHint(), safetySpecialty);
+        boolean safetyFloorChangedRouting = safetyFloor.urgencyScore() >= 3
+                && !safetySpecialty.equals(providerSpecialty)
+                && ("urgence".equals(safetySpecialty) || "psychiatrie".equals(safetySpecialty)
+                    || ("pediatrie".equals(safetySpecialty) && isInfantSevereFever(normalize(text))));
+        boolean safetyFloorApplied = safetyFloorRaisedUrgency || safetyFloorChangedRouting;
+        String specialty = safetyFloorApplied ? safetySpecialty : providerSpecialty;
         Integer durationDays = providerResponse.durationDays() == null
                 ? safetyFloor.durationDays()
                 : providerResponse.durationDays();
@@ -274,7 +280,7 @@ public class AiTriageService {
                 ageGroup,
                 specialty,
                 urgency,
-                safetyFloorRaisedUrgency ? providerMode + "+safety-floor" : providerResponse.mode(),
+                safetyFloorApplied ? providerMode + "+safety-floor" : providerResponse.mode(),
                 providerResponse.confidence(),
                 providerResponse.urgencyReason(),
                 providerResponse.sourceModel()
@@ -291,8 +297,12 @@ public class AiTriageService {
         if (containsAny(normalized, "fievre", "temperature", "38", "39", "40")) {
             symptoms.add("hyperthermie");
         }
-        if (containsAny(normalized, "palpitation", "coeur", "poitrine", "thoracique", "essoufflement", "respir", "sder", "sdr", "sdri", "9elb")) {
+        if (containsAny(normalized, "palpitation", "coeur", "poitrine", "thoracique", "essoufflement", "respir", "sder", "sdr", "sdri", "9elb")
+                || hasArabicCardiorespiratorySymptoms(normalized)) {
             symptoms.add("symptome_cardiaque");
+        }
+        if (containsAny(normalized, "saignement", "sang", "bleeding", "نزيف", "دم بزاف")) {
+            symptoms.add("saignement");
         }
         if (containsAny(normalized, "bouton", "plaque", "demangeaison", "peau")) {
             symptoms.add("symptome_dermatologique");
@@ -336,7 +346,7 @@ public class AiTriageService {
     }
 
     private String inferSpecialty(String normalized, String ageGroup) {
-        if (isMedicationIngestion(normalized)) {
+        if (isBleeding(normalized) || isMedicationIngestion(normalized)) {
             return "urgence";
         }
         if (isSuicideRisk(normalized)) {
@@ -366,7 +376,7 @@ public class AiTriageService {
                 "ntnefess",
                 "tnfes",
                 "netneffes"
-        )) {
+        ) || hasArabicCardiorespiratorySymptoms(normalized)) {
             return "cardiologie";
         }
         if (containsAny(normalized, "peau", "bouton", "plaque", "demangeaison")) {
@@ -398,13 +408,12 @@ public class AiTriageService {
                 "avale des medicaments",
                 "ingere medicament",
                 "chrab dawa",
-                "dawa bzzaf",
-                "kayt9aya",
-                "t9aya"
+                "dawa bzzaf"
         )
                 || isInfantSevereFever(normalized)
                 || isRespiratoryDistress(normalized)
-                || isStrokeLike(normalized)) {
+                || isStrokeLike(normalized)
+                || isBleeding(normalized)) {
             return 3;
         }
         if ("cardiologie".equals(specialty) || containsAny(
@@ -420,7 +429,7 @@ public class AiTriageService {
                 "ntnefess",
                 "tnfes",
                 "netneffes"
-        )) {
+        ) || hasArabicCardiorespiratorySymptoms(normalized)) {
             return 3;
         }
         if ("pediatrie".equals(specialty) || "psychiatrie".equals(specialty)) {
@@ -447,8 +456,14 @@ public class AiTriageService {
                 );
     }
 
+    private boolean hasArabicCardiorespiratorySymptoms(String normalized) {
+        return ARABIC_CHEST_PATTERN.matcher(normalized).find()
+                || containsAny(normalized, "ضيق في التنفس", "صعوبة في التنفس", "كتمة", "اختناق",
+                        "ما قادرش نتنفس", "مقدرش نتنفس", "ما قادراش نتنفس", "مقادراش نتنفس");
+    }
+
     private boolean isRespiratoryDistress(String normalized) {
-        return containsAny(normalized, "respir", "souffle", "nefs", "nefess", "ntnefess", "tnfes", "netneffes")
+        return containsAny(normalized, "respir", "souffle", "nefs", "nefess", "ntnefess", "tnfes", "netneffes", "تنفس", "نتنفس", "النفس")
                 && containsAny(
                         normalized,
                         "n'arrive plus",
@@ -458,6 +473,10 @@ public class AiTriageService {
                         "difficile",
                         "detresse",
                         "ma9aderch",
+                        "ما قادرش",
+                        "مقدرش",
+                        "ما قادراش",
+                        "مقادراش",
                         "m9t3"
                 );
     }
@@ -478,10 +497,14 @@ public class AiTriageService {
     }
 
     private boolean isMedicationIngestion(String normalized) {
-        return containsAny(normalized, "intoxication", "empoisonnement", "chrab dawa", "dawa bzzaf", "kayt9aya", "t9aya")
+        return containsAny(normalized, "intoxication", "empoisonnement", "chrab dawa", "dawa bzzaf")
                 || (containsAny(normalized, "enfant", "bebe", "wldi", "weldi", "fils", "fille")
                 && containsAny(normalized, "avale", "avaler", "ingere", "bu", "chrab")
                 && containsAny(normalized, "medicament", "medicaments", "dawa", "produit"));
+    }
+
+    private boolean isBleeding(String normalized) {
+        return containsAny(normalized, "saignement", "sang abondant", "bleeding", "نزيف", "دم بزاف");
     }
 
     private boolean isStrokeLike(String normalized) {

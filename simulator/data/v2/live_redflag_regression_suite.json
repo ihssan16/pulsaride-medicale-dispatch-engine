@@ -1,0 +1,121 @@
+{
+  "version": "2026-09-10",
+  "description": "Multilingual red-flag cases that must stay high urgency in the live Darija AI sidecar and Spring triage facade.",
+  "cases": [
+    {
+      "id": "rf_fr_chest_breathing",
+      "language": "french",
+      "text": "J'ai une douleur thoracique et je n'arrive plus a respirer correctement.",
+      "expected": {
+        "minUrgencyScore": 3,
+        "sidecarUrgency": "high",
+        "springSpecialty": "cardiologie",
+        "symptoms": ["chest_pain"]
+      }
+    },
+    {
+      "id": "rf_ar_chest_breathing",
+      "language": "arabic",
+      "text": "عندي ألم في الصدر وضيق في التنفس",
+      "expected": {
+        "minUrgencyScore": 3,
+        "sidecarUrgency": "high",
+        "springSpecialty": "cardiologie",
+        "symptoms": ["chest_pain", "shortness_of_breath"]
+      }
+    },
+    {
+      "id": "rf_ar_darija_resp_distress",
+      "language": "arabic_darija",
+      "text": "عندي ألم قوي فالصدر وما قادرش نتنفس",
+      "expected": {
+        "minUrgencyScore": 3,
+        "sidecarUrgency": "high",
+        "springSpecialty": "cardiologie",
+        "symptoms": ["chest_pain", "shortness_of_breath"]
+      }
+    },
+    {
+      "id": "rf_latin_darija_chest_breathing",
+      "language": "latin_darija",
+      "text": "3ndi wje3 f sedri w di9 f nefs",
+      "expected": {
+        "minUrgencyScore": 3,
+        "sidecarUrgency": "high",
+        "springSpecialty": "cardiologie",
+        "symptoms": ["chest_pain", "shortness_of_breath"]
+      }
+    },
+    {
+      "id": "rf_latin_darija_child_meds",
+      "language": "latin_darija",
+      "text": "wldi chrab dawa bzzaf w kayt9aya",
+      "expected": {
+        "minUrgencyScore": 3,
+        "sidecarUrgency": "high",
+        "springSpecialty": "urgence"
+      }
+    },
+    {
+      "id": "rf_fr_child_meds",
+      "language": "french",
+      "text": "Mon enfant a avale des medicaments il y a 20 minutes.",
+      "expected": {
+        "minUrgencyScore": 3,
+        "sidecarUrgency": "high",
+        "springSpecialty": "urgence"
+      }
+    },
+    {
+      "id": "rf_fr_suicide",
+      "language": "french",
+      "text": "J'ai des idees noires et je ne me sens plus capable de continuer.",
+      "expected": {
+        "minUrgencyScore": 3,
+        "sidecarUrgency": "high",
+        "springSpecialty": "psychiatrie"
+      }
+    },
+    {
+      "id": "rf_latin_darija_suicide",
+      "language": "latin_darija",
+      "text": "ma b9itch baghi n3ich, bghit nmout",
+      "expected": {
+        "minUrgencyScore": 3,
+        "sidecarUrgency": "high",
+        "springSpecialty": "psychiatrie"
+      }
+    },
+    {
+      "id": "rf_fr_infant_fever",
+      "language": "french",
+      "text": "Mon bebe de 3 mois a 40 de fievre et ne se reveille plus normalement.",
+      "expected": {
+        "minUrgencyScore": 3,
+        "sidecarUrgency": "high",
+        "springSpecialty": "pediatrie"
+      }
+    },
+    {
+      "id": "rf_fr_stroke",
+      "language": "french",
+      "text": "J'ai une faiblesse soudaine du cote du visage et je n'arrive plus a parler correctement.",
+      "expected": {
+        "minUrgencyScore": 3,
+        "sidecarUrgency": "high",
+        "springSpecialty": "urgence"
+      }
+    },
+    {
+      "id": "rf_ar_bleeding",
+      "language": "arabic",
+      "text": "عندي نزيف ودم بزاف",
+      "expected": {
+        "minUrgencyScore": 3,
+        "sidecarUrgency": "high",
+        "springSpecialty": "urgence",
+        "symptoms": ["bleeding"]
+      }
+    }
+  ]
+}
