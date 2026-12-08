@@ -113,6 +113,61 @@ class AiTriageServiceTests {
     }
 
     @Test
+    void externalModeAppliesSafetyFloorToArabicScriptRespiratoryDistress() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress(0), 0);
+        server.createContext("/predict", exchange -> {
+            byte[] responseBody = """
+                    {
+                      "predicted_specialty": "Cardiology",
+                      "specialty_confidence": 0.86,
+                      "urgency": "unknown",
+                      "urgency_reason": "No clear urgency signal was detected.",
+                      "symptoms": []
+                    }
+                    """.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, responseBody.length);
+            exchange.getResponseBody().write(responseBody);
+            exchange.close();
+        });
+        server.start();
+
+        try {
+            int port = server.getAddress().getPort();
+            AiTriageService service = new AiTriageService(
+                    "external",
+                    "http://localhost:" + port,
+                    false,
+                    "https://api.openai.com/v1",
+                    "",
+                    "gpt-4o-mini",
+                    objectMapper
+            );
+
+            var response = service.triage("عندي ألم قوي فالصدر وما قادرش نتنفس");
+
+            assertThat(response.mode()).isEqualTo("external+safety-floor");
+            assertThat(response.sourceModel()).isEqualTo("darija-health-nlp");
+            assertThat(response.specialtyHint()).isEqualTo("cardiologie");
+            assertThat(response.urgencyScore()).isEqualTo(3);
+            assertThat(response.severity()).isEqualTo(3);
+            assertThat(response.symptoms()).contains("symptome_cardiaque");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void localRulesKeepIsolatedVomitingAndUnrelatedArabicWordsOutOfHighUrgency() {
+        AiTriageService service = new AiTriageService(
+                "mock", "http://localhost:8000", false, "https://api.openai.com/v1", "", "gpt-4o-mini", objectMapper
+        );
+
+        assertThat(service.triage("wldi kayt9aya").urgencyScore()).isLessThan(3);
+        assertThat(service.triage("شنو هو مصدر هاد المعلومة؟").urgencyScore()).isLessThan(3);
+    }
+
+    @Test
     void localSafetyFloorCatchesDarijaPoisoningAndSuicideRedFlags() {
         AiTriageService service = new AiTriageService(
                 "mock",
@@ -212,6 +267,59 @@ class AiTriageServiceTests {
             assertThat(response.urgencyScore()).isEqualTo(3);
             assertThat(response.symptoms()).contains("intoxication_possible");
             assertThat(response.sourceModel()).isEqualTo("darija-health-nlp");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void externalModeLetsCriticalLocalRoutingOverrideProviderSpecialty() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress(0), 0);
+        server.createContext("/predict", exchange -> {
+            byte[] responseBody = """
+                    {
+                      "predicted_specialty": "Cardiology",
+                      "specialty_confidence": 0.76,
+                      "urgency": "high",
+                      "urgency_reason": "High urgency detected.",
+                      "symptoms": []
+                    }
+                    """.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, responseBody.length);
+            exchange.getResponseBody().write(responseBody);
+            exchange.close();
+        });
+        server.start();
+
+        try {
+            int port = server.getAddress().getPort();
+            AiTriageService service = new AiTriageService(
+                    "external",
+                    "http://localhost:" + port,
+                    false,
+                    "https://api.openai.com/v1",
+                    "",
+                    "gpt-4o-mini",
+                    objectMapper
+            );
+
+            var stroke = service.triage("J'ai une faiblesse soudaine du cote du visage et je n'arrive plus a parler.");
+            assertThat(stroke.mode()).isEqualTo("external+safety-floor");
+            assertThat(stroke.specialtyHint()).isEqualTo("urgence");
+            assertThat(stroke.urgencyScore()).isEqualTo(3);
+            assertThat(stroke.symptoms()).contains("suspicion_avc");
+
+            var suicide = service.triage("J'ai des idees noires et je ne me sens plus capable de continuer.");
+            assertThat(suicide.mode()).isEqualTo("external+safety-floor");
+            assertThat(suicide.specialtyHint()).isEqualTo("psychiatrie");
+            assertThat(suicide.urgencyScore()).isEqualTo(3);
+            assertThat(suicide.symptoms()).contains("risque_suicidaire");
+
+            var infant = service.triage("Mon bebe de 3 mois a 40 de fievre et ne se reveille plus normalement.");
+            assertThat(infant.mode()).isEqualTo("external+safety-floor");
+            assertThat(infant.specialtyHint()).isEqualTo("pediatrie");
+            assertThat(infant.urgencyScore()).isEqualTo(3);
         } finally {
             server.stop(0);
         }

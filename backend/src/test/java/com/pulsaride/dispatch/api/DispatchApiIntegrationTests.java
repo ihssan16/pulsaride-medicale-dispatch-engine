@@ -22,6 +22,7 @@ import com.pulsaride.dispatch.repository.DispatchRequestRepository;
 import com.pulsaride.dispatch.repository.OutboxEventRepository;
 import com.pulsaride.dispatch.repository.ProfessionalRepository;
 import com.pulsaride.dispatch.repository.StateTransitionRepository;
+import com.pulsaride.dispatch.repository.TriageFeedbackRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,7 +32,7 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest
+@SpringBootTest(properties = "pulsaride.triage.feedback.enabled=true")
 @AutoConfigureMockMvc
 class DispatchApiIntegrationTests {
     @Autowired
@@ -58,6 +59,9 @@ class DispatchApiIntegrationTests {
     @Autowired
     private AvailabilitySlotRepository slotRepository;
 
+    @Autowired
+    private TriageFeedbackRepository triageFeedbackRepository;
+
     @MockBean
     private DispatchRedisService redisService;
 
@@ -66,6 +70,7 @@ class DispatchApiIntegrationTests {
         assignmentRepository.deleteAll();
         transitionRepository.deleteAll();
         outboxEventRepository.deleteAll();
+        triageFeedbackRepository.deleteAll();
         requestRepository.deleteAll();
         slotRepository.deleteAll();
         professionalRepository.deleteAll();
@@ -340,6 +345,61 @@ class DispatchApiIntegrationTests {
                             "\"urgencyScore\":3"
                     );
                 });
+    }
+
+    @Test
+    void apiV2TriageFeedbackStoresCorrectionSnapshotAndExportsTrainingRows() throws Exception {
+        String requestId = createRequest("api_v2_patient_feedback", "generaliste", 1);
+
+        mockMvc.perform(post("/api/v2/requests/{requestId}/triage-feedback", requestId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "correctedSpecialtyHint": "cardiologie",
+                                  "correctedUrgencyScore": 3,
+                                  "reviewer": "Dr reviewer",
+                                  "comment": "Chest pain should be escalated.",
+                                  "usableForTraining": true
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.requestId").value(requestId))
+                .andExpect(jsonPath("$.patientText").value("Patient avec symptomes generaliste"))
+                .andExpect(jsonPath("$.originalSpecialtyHint").value("generaliste"))
+                .andExpect(jsonPath("$.correctedSpecialtyHint").value("cardiologie"))
+                .andExpect(jsonPath("$.originalUrgencyScore").value(1))
+                .andExpect(jsonPath("$.correctedUrgencyScore").value(3))
+                .andExpect(jsonPath("$.reviewer").value("Dr reviewer"))
+                .andExpect(jsonPath("$.usableForTraining").value(true))
+                .andExpect(jsonPath("$.createdAt").exists());
+
+        mockMvc.perform(get("/api/v2/requests/{requestId}/triage-feedback", requestId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].correctedSpecialtyHint").value("cardiologie"));
+
+        mockMvc.perform(post("/api/v2/requests/{requestId}/triage-feedback", requestId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"comment\":\"Review note without training opt-in.\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.usableForTraining").value(false));
+
+        mockMvc.perform(get("/api/v2/triage-feedback/training-export"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].requestId").value(requestId))
+                .andExpect(jsonPath("$[0].correctedUrgencyScore").value(3));
+    }
+
+    @Test
+    void emptyTriageFeedbackIsRejected() throws Exception {
+        String requestId = createRequest("api_v2_patient_empty_feedback", "generaliste", 1);
+
+        mockMvc.perform(post("/api/v2/requests/{requestId}/triage-feedback", requestId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("bad_request"));
     }
 
     @Test

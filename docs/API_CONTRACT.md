@@ -18,6 +18,9 @@ remaining services are physically extracted.
 | `POST /api/v2/requests` | Demand Service request creation + optional automatic AI triage + outbox events |
 | `GET /api/v2/requests/{id}` | Demand/request read |
 | `POST /api/v2/requests/{id}/triage` | Request-bound AI triage + `request.triaged.v1` outbox event |
+| `POST /api/v2/requests/{id}/triage-feedback` | Store a human triage correction |
+| `GET /api/v2/requests/{id}/triage-feedback` | List corrections for one request |
+| `GET /api/v2/triage-feedback/training-export` | Export reviewed corrections for retraining |
 | `GET /api/v2/requests/{id}/assignments` | Assignment history |
 | `GET /api/v2/requests/{id}/transitions` | FSM audit history |
 | `POST /api/v2/dispatch/next?strategy=S4` | Queue-driven dispatch |
@@ -195,6 +198,43 @@ Returns assignment attempts for a request.
 `GET /requests/{id}/transitions`
 
 Returns request FSM transition history.
+
+### Triage feedback
+
+The feedback and export routes are disabled by default. Set
+`PULSARIDE_TRIAGE_FEEDBACK_ENABLED=true` on the API to try them in an isolated
+environment with synthetic requests. The responses include raw patient text.
+Access control and de-identification are required before use with patient data.
+
+`POST /requests/{id}/triage-feedback`
+
+Stores a human correction for the request's current triage snapshot. The backend
+captures the original `specialtyHint` and `urgencyScore` at correction time, so
+future model training can compare the model output with reviewed labels.
+
+Request body:
+```json
+{
+  "correctedSpecialtyHint": "cardiologie",
+  "correctedUrgencyScore": 3,
+  "reviewer": "Dr reviewer",
+  "comment": "Chest pain should be escalated.",
+  "usableForTraining": true
+}
+```
+
+At least one of `correctedSpecialtyHint`, `correctedUrgencyScore`, or `comment`
+must be supplied after trimming whitespace. Set `usableForTraining` to `true`
+to include the correction in the export. Omitting the field keeps it out.
+
+`GET /requests/{id}/triage-feedback`
+
+Returns human corrections for one request, newest first.
+
+`GET /triage-feedback/training-export`
+
+Returns corrections marked `usableForTraining=true`, oldest first. This endpoint
+is designed as the bridge to the offline CPU/Kaggle training pipeline.
 
 ## Metrics
 

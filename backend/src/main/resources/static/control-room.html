@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Pulsaride · Dispatch control room</title>
+    <link rel="stylesheet" href="control-room.css" />
+    <script type="module" src="control-room.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to control room</a>
+    <aside class="sidebar">
+      <a
+        class="brand"
+        href="control-room.html"
+        aria-label="Pulsaride control room"
+        ><span class="brand-mark" aria-hidden="true">✳</span
+        ><span
+          >pulsaride<span class="brand-sub">CARE, CONNECTED.</span></span
+        ></a
+      >
+      <div class="nav-label">WORKSPACE</div>
+      <nav aria-label="Main navigation">
+        <a class="nav-item active" href="#overview"
+          ><span aria-hidden="true">◫</span> Overview</a
+        >
+        <a class="nav-item" href="#queue"
+          ><span aria-hidden="true">☷</span> Request queue</a
+        >
+        <a class="nav-item" href="#triage"
+          ><span aria-hidden="true">✧</span> Triage workbench</a
+        >
+        <a class="nav-item" href="#capacity"
+          ><span aria-hidden="true">⊞</span> Care network</a
+        >
+        <a class="nav-item" href="dashboard-v2.html"
+          ><span aria-hidden="true">↗</span> Detailed analytics</a
+        >
+      </nav>
+      <div class="sidebar-bottom">
+        <span class="mini-pulse" aria-hidden="true"></span
+        ><strong>Every connection counts.</strong>
+        <p>From a patient's first words<br />to the right available care.</p>
+        <span class="version">PULSARIDE / V2</span>
+      </div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <div>
+          <span class="breadcrumb">Workspace</span
+          ><span class="slash">/</span> Dispatch control room
+        </div>
+        <div class="topbar-actions">
+          <span id="connection" class="connection" role="status"
+            >Connecting…</span
+          ><button
+            id="refresh"
+            class="icon-button"
+            aria-label="Refresh live data"
+          >
+            ↻
+          </button>
+        </div>
+      </header>
+      <main id="main">
+        <div id="mode-banner" class="mode-banner" hidden>
+          <span
+            ><strong>Sample preview.</strong> Fictional cases and recorded
+            example responses. No requests are sent to the backend.</span
+          ><a href="control-room.html">Connect to live data ↗</a>
+        </div>
+        <div id="error-banner" class="error-banner" role="status" hidden></div>
+        <section id="overview" class="intro">
+          <div>
+            <div class="eyebrow">THE DISPATCH PULSE</div>
+            <h1>A clearer path to care.</h1>
+            <p>
+              Your requests, care network, and triage signals. One shared view.
+            </p>
+          </div>
+          <a
+            id="preview-link"
+            class="button secondary"
+            href="control-room.html?demo=1"
+            >Explore sample preview <span aria-hidden="true">↗</span></a
+          >
+        </section>
+        <section class="hero" aria-labelledby="pulse-title">
+          <div class="hero-copy">
+            <div class="eyebrow">
+              <span class="mini-pulse" aria-hidden="true"></span> NETWORK
+              SNAPSHOT
+            </div>
+            <h2 id="pulse-title">Waiting for the first signal.</h2>
+            <p id="pulse-description">Connecting to your dispatch engine.</p>
+            <a href="#queue" class="hero-link"
+              >Follow the patient journey <span aria-hidden="true">→</span></a
+            >
+          </div>
+          <div class="pulse-art" aria-hidden="true">
+            <div class="orbit orbit-one"></div>
+            <div class="orbit orbit-two"></div>
+            <svg viewBox="0 0 480 160">
+              <path
+                class="pulse-shadow"
+                d="M0 82 H110 L133 57 L153 100 L180 23 L208 135 L235 65 L253 82 H480"
+              />
+              <path
+                class="pulse-line"
+                d="M0 82 H110 L133 57 L153 100 L180 23 L208 135 L235 65 L253 82 H480"
+              /></svg
+            ><span class="pulse-caption"
+              >A SIGNAL. A CONNECTION. A NEXT STEP.</span
+            >
+          </div>
+        </section>
+        <section class="metrics" aria-label="Current dispatch metrics">
+          <article class="metric">
+            <span class="metric-label"
+              >Waiting for care
+              <span class="metric-icon amber" aria-hidden="true">◷</span></span
+            ><strong id="metric-waiting">—</strong
+            ><span id="metric-urgent" class="metric-note"
+              >Awaiting queue data</span
+            >
+          </article>
+          <article class="metric">
+            <span class="metric-label"
+              >Available slots
+              <span class="metric-icon teal" aria-hidden="true">⊞</span></span
+            ><strong id="metric-available">—</strong
+            ><span id="metric-capacity" class="metric-note"
+              >Awaiting network data</span
+            >
+          </article>
+          <article class="metric">
+            <span class="metric-label"
+              >Service rate
+              <span class="metric-icon teal" aria-hidden="true">↗</span></span
+            ><strong id="metric-service">—</strong
+            ><span id="metric-closed" class="metric-note"
+              >Awaiting outcomes</span
+            >
+          </article>
+          <article class="metric">
+            <span class="metric-label"
+              >P95 time to proposal
+              <span class="metric-icon violet" aria-hidden="true">⌁</span></span
+            ><strong id="metric-latency">—</strong
+            ><span class="metric-note"
+              >95th percentile · recorded requests</span
+            >
+          </article>
+        </section>
+        <section class="attention-strip" aria-label="Operational attention">
+          <span class="attention-label">ON YOUR RADAR</span>
+          <div id="attention">Waiting for a complete snapshot…</div>
+        </section>
+        <div class="primary-grid">
+          <section
+            id="queue"
+            class="panel queue-panel"
+            aria-labelledby="queue-title"
+          >
+            <div class="panel-heading">
+              <div>
+                <div class="eyebrow">PATIENT JOURNEYS</div>
+                <h2 id="queue-title">
+                  The request queue
+                  <span id="queue-count" class="count">—</span>
+                </h2>
+              </div>
+              <span class="subtle">Select a case to follow its journey</span>
+            </div>
+            <div class="queue-controls">
+              <div class="tabs" role="group" aria-label="Filter requests">
+                <button data-filter="active" aria-pressed="true">Active</button
+                ><button data-filter="urgent" aria-pressed="false">
+                  Urgent</button
+                ><button data-filter="all" aria-pressed="false">
+                  All requests
+                </button>
+              </div>
+              <label class="search"
+                ><span aria-hidden="true">⌕</span
+                ><input
+                  id="search"
+                  type="search"
+                  placeholder="Search ID or specialty"
+                  aria-label="Search requests by ID or specialty"
+              /></label>
+            </div>
+            <div class="table-scroll">
+              <table class="request-table">
+                <thead>
+                  <tr>
+                    <th>Request</th>
+                    <th>Specialty</th>
+                    <th>Priority</th>
+                    <th>Journey</th>
+                    <th><span class="sr-only">View request</span></th>
+                  </tr>
+                </thead>
+                <tbody id="request-rows">
+                  <tr>
+                    <td colspan="5" class="empty">
+                      Connecting to the request queue…
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="panel-footer">
+              <span>Priority first, then oldest request</span
+              ><span id="queue-footnote">Updates every 5 seconds</span>
+            </div>
+          </section>
+          <section
+            id="triage"
+            class="panel triage-panel"
+            aria-labelledby="triage-title"
+          >
+            <div class="panel-heading">
+              <div>
+                <div class="eyebrow">FROM WORDS TO DIRECTION</div>
+                <h2 id="triage-title">
+                  Triage workbench
+                  <span class="spark" aria-hidden="true">✧</span>
+                </h2>
+              </div>
+            </div>
+            <p class="panel-description">
+              Explore how the configured triage provider interprets a patient
+              message.
+            </p>
+            <form id="triage-form">
+              <label for="patient-text"
+                >Patient message <span>Darija · العربية · Français</span></label
+              ><textarea
+                id="patient-text"
+                dir="auto"
+                rows="4"
+                maxlength="4000"
+                required
+                placeholder="Describe the symptoms in the patient's own words…"
+              ></textarea>
+              <div class="examples" aria-label="Example patient messages">
+                <span>Try:</span
+                ><button type="button" data-example="darija">Darija</button
+                ><button type="button" data-example="arabic">العربية</button
+                ><button type="button" data-example="french">Français</button>
+              </div>
+              <button id="analyze" class="button primary" type="submit">
+                Explore triage <span aria-hidden="true">→</span>
+              </button>
+              <p id="triage-mode-note" class="fine-print">
+                Uses your configured provider. This does not create or dispatch
+                a request.
+              </p>
+            </form>
+            <div id="triage-result" aria-live="polite"></div>
+          </section>
+        </div>
+        <div class="secondary-grid">
+          <section id="capacity" class="panel" aria-labelledby="capacity-title">
+            <div class="panel-heading">
+              <div>
+                <div class="eyebrow">THE CARE NETWORK</div>
+                <h2 id="capacity-title">Availability by specialty</h2>
+              </div>
+              <span class="legend"
+                ><i aria-hidden="true"></i> Available slots</span
+              >
+            </div>
+            <div id="specialty-grid" class="specialty-grid">
+              <p class="empty">Connecting to the care network…</p>
+            </div>
+          </section>
+          <section class="panel" aria-labelledby="events-title">
+            <div class="panel-heading">
+              <div>
+                <div class="eyebrow">BEHIND EVERY CONNECTION</div>
+                <h2 id="events-title">Recent activity</h2>
+              </div>
+              <span id="backlog" class="badge neutral">—</span>
+            </div>
+            <ol id="activity" class="activity">
+              <li class="empty">Waiting for events…</li>
+            </ol>
+          </section>
+        </div>
+        <footer>
+          <span
+            ><strong>pulsaride</strong> · Built around the next
+            connection.</span
+          ><span id="updated">No snapshot loaded</span>
+        </footer>
+      </main>
+    </div>
+    <dialog id="journey-dialog" aria-labelledby="journey-title">
+      <div class="dialog-top">
+        <span class="eyebrow">PATIENT JOURNEY</span
+        ><button
+          id="close-journey"
+          class="icon-button"
+          aria-label="Close patient journey"
+        >
+          ×
+        </button>
+      </div>
+      <div id="journey-content"></div>
+    </dialog>
+  </body>
+</html>

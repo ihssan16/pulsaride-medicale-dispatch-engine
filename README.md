@@ -92,6 +92,17 @@ AI_PROVIDER=external docker compose --profile ai up --build
 Documentation complète : `docs/V2_AI_TRIAGE_DARIJA.md`.
 Gestion des clés et fournisseurs IA : `docs/SECRETS_AND_AI_PROVIDERS.md`.
 
+Après un changement de modèle ou de règles de sécurité, lancer la régression
+red-flag contre les deux services vivants :
+
+```bash
+python3 simulator/live_ai_redflag_regression.py
+```
+
+Le script appelle `http://localhost:8000/predict` et
+`http://localhost:8080/ai/triage`, puis écrit le rapport dans
+`simulator/data/v2/live_redflag_regression_results.json`.
+
 ### Lancer avec OpenAI optionnel
 
 OpenAI est disponible comme provider expérimental. Comme pour Darija Health NLP,
@@ -164,14 +175,20 @@ explicitly for deterministic strategy tests.
 - `GET /api/v2/analytics/summary`
 - `POST /ai/triage` — triage texte libre en mode `mock`, Darija Health NLP ou OpenAI avec plancher de sécurité local
 - `POST /api/v2/requests/{id}/triage` — triage IA d'une demande stockée et publication `request.triaged.v1`
+- `POST /api/v2/requests/{id}/triage-feedback` — correction humaine exploitable pour réentraînement
+- `GET /api/v2/triage-feedback/training-export` — export des corrections validées
 - `GET /dashboard.html`
 - `GET /dashboard-v2.html`
+- `GET /control-room.html` — live dispatch control room with request journeys and a triage workbench
 
 Les chemins historiques `/api/dispatch-requests` et `/api/professionals` restent aussi disponibles.
 Les chemins `/api/availability` et `/api/availability/specialties/{specialtyTag}` sont également exposés pour rester cohérents avec les anciens endpoints préfixés.
 Les chemins publics V2 sont exposés sous `/api/v2/...` pour préparer le routage API Gateway. Le détail est dans `docs/API_CONTRACT.md`.
 
 ## Pipeline V2 event-driven
+
+Le [guide V2 pour l’équipe](docs/V2_PASSATION.md) explique le rôle de chaque
+dépôt et propose une démonstration en quelques minutes.
 
 En mode Docker Compose, le flux V2 complet est activé :
 
@@ -271,6 +288,37 @@ xdg-open http://localhost:8080/dashboard-v2.html
 ```
 Il rafraîchit automatiquement les KPIs, le flux des demandes, la disponibilité
 par spécialité et la charge par professionnel.
+
+### Dispatch control room
+
+Open `http://localhost:8080/control-room.html` for the operational workspace:
+
+- Live queue, filtered by active/high-priority requests and searchable by ID or specialty.
+- Request details with the recorded state-transition timeline.
+- High-priority waiting requests, specialty capacity shortages, and unpublished event alerts.
+- Darija, Arabic, and French triage examples with provider, confidence, explanation, and safety-floor indication. Submitting a message calls `/ai/triage` without creating a request; it uses the configured provider, including its billing behavior if applicable.
+- Responsive layout, keyboard-accessible dialogs, and explicit stale-data states when the API disconnects.
+
+`http://localhost:8080/control-room.html?demo=1` opens a clearly labeled fictional
+preview. It makes no API calls and only shows recorded triage examples; it does
+not run a model or calculate predictions for custom text. To preview without
+starting the backend:
+
+```bash
+python3 -m http.server 8765 --bind 127.0.0.1 --directory backend/src/main/resources/static
+# Open http://localhost:8765/control-room.html?demo=1
+```
+
+The live page reads `/api/v2/analytics/summary` and `/api/dispatch-requests` every
+five seconds. The two reads are not an atomic snapshot. Filtering is local and
+the table renders the first 100 matches; the current list API still returns all
+requests. A production-scale queue would need server-side pagination.
+
+Dans une démo isolée avec des données fictives, démarre le service `api` avec
+`PULSARIDE_TRIAGE_FEEDBACK_ENABLED=true` pour afficher le formulaire de correction
+dans le détail d’une demande. Chaque correction doit être cochée explicitement
+pour entrer dans l’export. Voir le [contrat API](docs/API_CONTRACT.md#triage-feedback)
+pour le format et les conditions d’activation.
 
 Scripts d'évaluation :
 ```bash
